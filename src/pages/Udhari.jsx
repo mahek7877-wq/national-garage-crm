@@ -3,12 +3,15 @@ import { Search, Wallet, HandCoins, Users, MessageCircle, ChevronDown, CircleDol
 import { useStore } from '../store'
 import { useNav } from '../App'
 import { Card, Badge, Button, Input, Segmented, PageHeader, Stat, Empty, payTone, useUI, cn } from '../ui'
-import { inr, fmtDate, normCar, reminderText, copyText } from '../data'
+import { inr, fmtDate, normCar, reminderText, copyText, waLink, waNumber } from '../data'
+import { useAuth } from '../App'
 
 export default function Udhari() {
   const { jobsWithCalc, allPayments } = useStore()
   const nav = useNav()
   const { toast } = useUI()
+  const { user } = useAuth()
+  const { logWhatsApp } = useStore()
   const [tab, setTab] = useState('Pending Udhari')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
@@ -60,7 +63,7 @@ export default function Udhari() {
                         <button onClick={() => nav.history(j.carNo)} className="rounded border border-slate-300 bg-amber-50 px-1 text-[11px] font-extrabold text-slate-800 hover:bg-amber-100 dark:border-slate-600">{j.carNo}</button>
                         <Badge tone={payTone(j.c.payStatus)} dot>{j.c.payStatus}</Badge>
                       </div>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3" />{j.mobile} · {j.jobNo} · {fmtDate(j.entryDate)}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3" />{j.mobile} · {j.jobNo} · {fmtDate(j.entryDate)}{(j.waLog || []).some((l) => l.type === 'reminder') && <span className="ml-1 text-emerald-600">· reminded {fmtDate(j.waLog.filter((l) => l.type === 'reminder').slice(-1)[0].at.slice(0, 10))}</span>}</p>
                     </div>
                     <div>
                       <div className="flex justify-between text-xs num"><span className="text-slate-500">Bill <b className="text-slate-800 dark:text-slate-200">{inr(j.c.grand)}</b></span><span className="text-slate-500">Paid <b className="text-emerald-600">{inr(j.c.paid)}</b></span></div>
@@ -69,7 +72,10 @@ export default function Udhari() {
                     </div>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {j.c.balance > 0 && <Button size="sm" variant="primary" icon={HandCoins} onClick={() => nav.pay(j.id)}>Receive Payment</Button>}
-                      {j.c.balance > 0 && <Button size="sm" icon={MessageCircle} className="text-emerald-700 dark:text-emerald-400" onClick={async () => toast((await copyText(reminderText(j))) ? 'WhatsApp reminder copied' : 'Copy failed', 'info')}>Copy WhatsApp Reminder</Button>}
+                      {j.c.balance > 0 && (waNumber(j.mobile).length >= 11
+                        ? <a href={waLink(j.mobile, reminderText(j))} target="_blank" rel="noopener noreferrer" onClick={() => { logWhatsApp(j.id, 'reminder', user.name); toast(`WhatsApp opened for ${j.owner} — tap Send`, 'info') }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#1fb957] bg-[#25D366] px-2.5 text-xs font-semibold text-white hover:bg-[#1fb957]"><MessageCircle className="h-3.5 w-3.5" />WhatsApp Reminder</a>
+                        : <Button size="sm" icon={MessageCircle} onClick={async () => toast((await copyText(reminderText(j))) ? 'No valid mobile — reminder copied instead' : 'Copy failed', 'info')}>Copy Reminder</Button>)}
                       <Button size="sm" variant="ghost" onClick={() => setOpen(isOpen ? null : j.id)}>History <ChevronDown className={cn('h-3.5 w-3.5 transition', isOpen && 'rotate-180')} /></Button>
                     </div>
                   </div>

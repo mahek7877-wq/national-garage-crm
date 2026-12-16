@@ -1,3 +1,5 @@
+import { carName } from './models'
+export { carName }
 // ---------- helpers ----------
 export const pad = (n) => String(n).padStart(2, '0')
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -128,7 +130,7 @@ export function blankJob() {
     prevKm: '', curKm: '', interval: 10000, nextKm: '', insurance: { ...noIns }, techIds: [], supervisor: 'Anil Deshpande',
     entryDate: today(), deliveryDate: daysAgo(-2), fuelLevel: 50, damages: [], accessories: acc(), faults: [], parts: [],
     autoDeduct: true, deducted: {}, discount: 0, discountType: '₹', gst: false, payments: [], status: 'Pending Estimate', notes: '',
-    segment: 'Regular', premiumChecks: {}, createdBy: '', createdByName: '', finalized: false, finalizedAt: '', finalizedBy: '', waLog: [],
+    segment: 'Regular', variant: '', photos: [], quote: null, extraWork: [], premiumChecks: {}, createdBy: '', createdByName: '', finalized: false, finalizedAt: '', finalizedBy: '', waLog: [],
   }
 }
 export const normalizeJob = (j) => ({ ...blankJob(), segment: segmentFor(j.make), createdByName: j.createdByName || j.supervisor || '', ...j })
@@ -266,7 +268,7 @@ export function whatsappSummary(job, techs) {
     `*National Garage* 🚗`,
     `Job Card: ${job.jobNo}  |  ${fmtDate(job.entryDate)}`,
     ``,
-    `Car: *${job.carNo}* (${[job.make, job.model].filter(Boolean).join(' ')}, ${job.fuel})`,
+    `Car: *${job.carNo}* (${carName(job)}, ${job.fuel})`,
     `Owner: ${job.owner}`,
     `Odometer: ${km(job.curKm)}  |  Next service: ${km(job.nextKm)}`,
     job.insurance?.enabled ? `Insurance: ${job.insurance.company} – Claim ${job.insurance.claim} (${job.insurance.status})` : null,
@@ -317,7 +319,7 @@ export function createdMessage(job, techs) {
     `Your car has been received at *National Garage*${job.segment === 'Premium' ? ' (Premium Care)' : ''}.`,
     ``,
     `*Job Card:* ${job.jobNo}  |  ${fmtDate(job.entryDate)}`,
-    `*Car:* ${job.carNo} – ${[job.make, job.model].filter(Boolean).join(' ')} (${job.fuel})`,
+    `*Car:* ${job.carNo} – ${carName(job)} (${job.fuel})`,
     `*Odometer:* ${km(job.curKm)}  |  Fuel: ${fuelLabel(job.fuelLevel)}`,
     job.damages?.length ? `*Existing damage noted:* ${job.damages.length} mark(s) – ${job.damages.map((d) => d.note).filter(Boolean).join(', ') || 'see job card'}` : `*Body check:* No damage marked`,
     ``,
@@ -337,11 +339,14 @@ export function finalMessage(job) {
   const c = calc(job)
   return [
     `Namaste ${job.owner} ji 🙏`,
-    `Work on your car *${job.carNo}* (${[job.make, job.model].filter(Boolean).join(' ')}) is complete at *National Garage*. ✅`,
+    `Work on your car *${job.carNo}* (${carName(job)}) is complete at *National Garage*. ✅`,
     ``,
-    `*Final Bill – ${job.jobNo}*`,
+    `*FINAL BILL – ${job.jobNo}*`,
+    ``,
+    (job.parts || []).length ? `*Spare Parts:*` : null,
     ...(job.parts || []).map((p) => `• ${p.name} × ${p.qty} – ${inr(p.qty * p.price)}`),
-    ...(job.faults || []).filter((f) => Number(f.labour)).map((f) => `• ${f.name} (labour) – ${inr(f.labour)}`),
+    (job.faults || []).some((f) => Number(f.labour)) ? `*Labour / Work:*` : null,
+    ...(job.faults || []).filter((f) => Number(f.labour)).map((f) => `• ${f.name} – ${inr(f.labour)}`),
     ``,
     `Parts: ${inr(c.partsTotal)}  |  Labour: ${inr(c.labourTotal)}`,
     c.discount ? `Discount: − ${inr(c.discount)}` : null,
@@ -367,4 +372,51 @@ export async function hashPass(pw, salt) {
     let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0
     return 'x' + (h >>> 0).toString(16)
   }
+}
+
+// ---------- quotation & approvals ----------
+export function makeQuote(job, by) {
+  const items = { parts: JSON.parse(JSON.stringify(job.parts || [])), faults: JSON.parse(JSON.stringify(job.faults || [])), discount: job.discount, discountType: job.discountType, gst: job.gst }
+  return { id: uid(), at: new Date().toISOString(), by, ...items, totals: calc(items), status: 'Draft', sentAt: '', respondedAt: '', via: '' }
+}
+export function quoteMessage(job) {
+  const q = job.quote || makeQuote(job, '')
+  const t = q.totals || calc(q)
+  return [
+    `Namaste ${job.owner} ji 🙏`,
+    `*QUOTATION / ESTIMATE – National Garage*`,
+    `Job: ${job.jobNo}  |  Car: *${job.carNo}* (${carName(job)})`,
+    ``,
+    q.parts.length ? `*Spare Parts:*` : null,
+    ...q.parts.map((p) => `• ${p.name} × ${p.qty} – ${inr(p.qty * p.price)}`),
+    q.faults.some((f) => Number(f.labour)) ? `*Labour / Work:*` : null,
+    ...q.faults.filter((f) => Number(f.labour)).map((f) => `• ${f.name} – ${inr(f.labour)}`),
+    ``,
+    `Parts: ${inr(t.partsTotal)}  |  Labour: ${inr(t.labourTotal)}`,
+    t.discount ? `Discount: − ${inr(t.discount)}` : null,
+    q.gst ? `GST 18%: ${inr(t.gst)}` : null,
+    `*Estimated Total: ${inr(t.grand)}*`,
+    ``,
+    `👉 Please reply *YES* to approve this estimate so we can start the work, or *NO* / call us for changes.`,
+    `Final bill may vary slightly after dismantling; any extra work will be done only after your approval.`,
+    ``,
+    `– National Garage`,
+  ].filter((x) => x !== null).join('\n')
+}
+export const extraTotal = (x) => (x.parts || []).reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.price) || 0), 0) + (Number(x.labour) || 0)
+export function extraMessage(job, x) {
+  return [
+    `Namaste ${job.owner} ji 🙏`,
+    `⚠️ *Additional work found* on your car *${job.carNo}* (${carName(job)}) – Job ${job.jobNo}`,
+    ``,
+    `*${x.title}*`,
+    x.reason ? `Reason: ${x.reason}` : null,
+    ...(x.parts || []).map((p) => `• ${p.name} × ${p.qty} – ${inr(p.qty * p.price)}`),
+    Number(x.labour) ? `• Labour – ${inr(x.labour)}` : null,
+    `*Extra cost: ${inr(extraTotal(x))}*`,
+    ``,
+    `👉 Please reply *YES* to approve or *NO* to skip. We will not do this work without your approval.`,
+    ``,
+    `– National Garage`,
+  ].filter((x) => x !== null).join('\n')
 }

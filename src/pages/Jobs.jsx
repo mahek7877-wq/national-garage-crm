@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react'
-import { Plus, Search, Printer, FileText, MessageCircle, Trash2, Wallet, ClipboardList, ShieldCheck, Gauge, CalendarClock, BadgeCheck, CheckCheck, UserCheck } from 'lucide-react'
+import { Plus, Search, Printer, FileText, MessageCircle, Trash2, Wallet, ClipboardList, ShieldCheck, Gauge, CalendarClock, BadgeCheck, CheckCheck, UserCheck, Receipt } from 'lucide-react'
 import { useStore } from '../store'
 import { useNav } from '../App'
 import { Card, Badge, Button, Input, Pills, PageHeader, Empty, Avatar, statusTone, payTone, useUI, Select, Segmented, SegmentBadge } from '../ui'
-import { JOB_STATUS, JOB_STATUS_LABEL, inr, km, fmtShort, normCar, whatsappSummary, copyText } from '../data'
+import { carName, JOB_STATUS, JOB_STATUS_LABEL, inr, km, fmtShort, normCar, whatsappSummary, copyText } from '../data'
 
 export default function Jobs() {
   const { state, jobsWithCalc, deleteJob, setJobStatus } = useStore()
@@ -53,9 +53,12 @@ export default function Jobs() {
                       <span className="text-xs font-semibold text-slate-400">{j.jobNo}</span>
                       <SegmentBadge segment={j.segment} />
                       {j.finalized && <Badge tone="emerald"><BadgeCheck className="h-3 w-3" />Final</Badge>}
+                      {(j.extraWork || []).some((x) => x.status === 'Pending') && <Badge tone="rose" dot>Extra work · approval pending</Badge>}
+                      {j.quote?.status === 'Sent' && <Badge tone="amber" dot>Quote awaiting approval</Badge>}
+                      {j.quote?.status === 'Approved' && !j.finalized && <Badge tone="emerald">Quote approved</Badge>}
                       {j.insurance?.enabled && <Badge tone="violet"><ShieldCheck className="h-3 w-3" />{j.insurance.status}</Badge>}
                     </div>
-                    <p className="mt-1.5 truncate text-sm font-semibold">{j.owner} <span className="font-normal text-slate-500">· {j.make} {j.model} · {j.fuel}</span></p>
+                    <p className="mt-1.5 truncate text-sm font-semibold">{j.owner} <span className="font-normal text-slate-500">· {carName(j)} · {j.fuel}</span></p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-lg font-extrabold num">{inr(j.c.grand)}</p>
@@ -80,7 +83,8 @@ export default function Jobs() {
                     <Button size="sm" variant="soft" onClick={() => nav.openJob(j.id)}>Open</Button>
                     {j.c.balance > 0 && <Button size="sm" icon={Wallet} onClick={() => nav.pay(j.id)}>Collect</Button>}
                     <Button size="icon" variant="ghost" className="h-8 w-8" icon={Printer} title="Job Card & Inspection Sheet" onClick={() => nav.print(j.id, 'jobcard')} />
-                    <Button size="icon" variant="ghost" className="h-8 w-8" icon={FileText} title="Quotation / Invoice" onClick={() => nav.print(j.id, 'invoice')} />
+                    <Button size="sm" variant="ghost" className="h-8" icon={FileText} title="Quotation" onClick={() => nav.print(j.id, 'quote')}>Quote</Button>
+                    <Button size="sm" variant="ghost" className="h-8" icon={Receipt} title="Final Bill" onClick={() => nav.print(j.id, 'invoice')}>Bill</Button>
                     <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600" icon={MessageCircle} title="Send on WhatsApp" onClick={() => nav.whatsapp(j.id, j.finalized ? 'final' : 'created')} />
                     <Button size="icon" variant="ghost" className="h-8 w-8 hover:text-rose-600" icon={Trash2} title="Delete"
                       onClick={() => confirm({ title: 'Delete job card?', message: `${j.jobNo} (${j.carNo}) and its payments will be deleted. Auto-deducted parts are returned to stock.`, onYes: () => { deleteJob(j.id); toast('Job card deleted') } })} />

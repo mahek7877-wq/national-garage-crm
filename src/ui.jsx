@@ -64,10 +64,11 @@ export function CardHeader({ title, sub, icon: Icon, right, className }) {
 }
 
 export const inputCls = 'w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-[15px] sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-xs transition focus:outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500'
-export const Input = React.forwardRef(function Input({ className, ...p }, ref) { return <input ref={ref} className={cn(inputCls, className)} {...p} /> })
+const fixW = (cls, className) => /(^|\s)(w-|min-w-|flex-1)/.test(className || '') ? cls.replace('w-full ', '') : cls
+export const Input = React.forwardRef(function Input({ className, ...p }, ref) { return <input ref={ref} className={cn(fixW(inputCls, className), className)} {...p} /> })
 export function Select({ className, options, ...p }) {
   return (
-    <select className={cn(inputCls, 'pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%2394a3b8%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-no-repeat bg-[right_.6rem_center]', className)} {...p}>
+    <select className={cn(fixW(inputCls, className), 'pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%2394a3b8%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-no-repeat bg-[right_.6rem_center]', className)} {...p}>
       {options.map((o) => typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   )
@@ -141,6 +142,13 @@ export function Pills({ value, onChange, options }) {
 
 function useEsc(onClose) {
   useEffect(() => { const h = (e) => e.key === 'Escape' && onClose?.(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [onClose])
+  // lock page scroll behind an open dialog so the page doesn't move underneath
+  useEffect(() => {
+    if (!onClose) return
+    const b = document.body, prev = b.style.overflow
+    b.style.overflow = 'hidden'
+    return () => { b.style.overflow = prev }
+  }, [!!onClose])
 }
 
 export function Modal({ open, onClose, title, sub, children, footer, width = 'max-w-lg' }) {

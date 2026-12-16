@@ -26,6 +26,14 @@ npm run build    # writes dist/index.html and docs/index.html
 
 Open `docs/index.html` in any browser. To host it free, enable **GitHub Pages** (Settings → Pages → Branch `main`, folder `/docs`).
 
+## What's inside
+
+- **Job card tabs:** Mechanic & Vehicle → Intake Inspection → Problems → Quotation & Bill → Insurance (optional, last)
+- **Car makes, models & variants:** suggestion lists for every make (regular + premium)
+- **Damage proof:** tap-to-pin damage marker + camera / gallery photos, date-time stamped, stored in the browser (IndexedDB) and printed on the job card
+- **Quotation vs Final Bill:** separate documents; spare parts and labour in separate tables
+- **Customer approvals on WhatsApp:** quotation approval, extra-work alerts (added to the bill only after approval), final bill, one-click udhari reminders
+
 ## Key flows
 
 - **New Job Card** → assign mechanic first → the logged-in user is recorded as the inspector and job card maker → vehicle, KM, insurance, inspection, problems, parts & billing.

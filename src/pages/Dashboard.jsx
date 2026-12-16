@@ -4,10 +4,10 @@ import { Car, ShieldCheck, Wallet, TrendingUp, TrendingDown, IndianRupee, Packag
 import { useStore } from '../store'
 import { useNav, useAuth } from '../App'
 import { Card, CardHeader, Badge, Button, Stat, Avatar, statusTone, payTone, techTone, useUI, cn } from '../ui'
-import { inr, today, daysAgo, fmtShort, parseYmd, JOB_STATUS_LABEL, reminderText, copyText } from '../data'
+import { inr, today, daysAgo, fmtShort, parseYmd, JOB_STATUS_LABEL, reminderText, copyText, waLink, waNumber } from '../data'
 
 export default function Dashboard() {
-  const { state, jobsWithCalc, allPayments, adjustStock } = useStore()
+  const { state, jobsWithCalc, allPayments, adjustStock, logWhatsApp } = useStore()
   const nav = useNav()
   const { toast } = useUI()
   const { user } = useAuth()
@@ -182,7 +182,8 @@ export default function Dashboard() {
                 <div className="text-right">
                   <p className="text-sm font-bold text-rose-600 num">{inr(j.c.balance)}</p>
                   <div className="mt-1 flex justify-end gap-1">
-                    <button className="rounded-md p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10" title="Copy WhatsApp reminder" onClick={async () => toast((await copyText(reminderText(j))) ? 'WhatsApp reminder copied' : 'Copy failed', 'info')}><MessageCircle className="h-4 w-4" /></button>
+                    {waNumber(j.mobile).length >= 11 ? <a href={waLink(j.mobile, reminderText(j))} target="_blank" rel="noopener noreferrer" className="grid h-7 w-7 place-items-center rounded-md bg-[#25D366] text-white hover:bg-[#1fb957]" title="Send WhatsApp reminder" onClick={() => { logWhatsApp(j.id, 'reminder', user.name); toast(`WhatsApp opened for ${j.owner}`, 'info') }}><MessageCircle className="h-4 w-4" /></a>
+                      : <button className="rounded-md p-1 text-emerald-600" title="Copy reminder" onClick={async () => toast((await copyText(reminderText(j))) ? 'Reminder copied' : 'Copy failed', 'info')}><MessageCircle className="h-4 w-4" /></button>}
                     <Button size="sm" variant="soft" className="h-7" onClick={() => nav.pay(j.id)}>Collect</Button>
                   </div>
                 </div>

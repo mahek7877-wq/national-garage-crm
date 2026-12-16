@@ -58,6 +58,11 @@ function Shell() {
     const h = () => { const v = location.hash.slice(1); if (NAV.some((n) => n.id === v)) { setView(v); setEditing(null) } }
     window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h)
   }, [])
+  // stop the mouse wheel from changing number inputs (and the page from feeling stuck/jumpy)
+  useEffect(() => {
+    const w = () => { const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type === 'number') a.blur() }
+    window.addEventListener('wheel', w, { passive: true }); return () => window.removeEventListener('wheel', w)
+  }, [])
   const go = (v) => { setView(v); setEditing(null); setMobileNav(false); try { history.replaceState(null, '', '#' + v) } catch (e) { location.hash = v } ; window.scrollTo({ top: 0 }) }
 
   const nav = useMemo(() => ({
@@ -72,13 +77,14 @@ function Shell() {
     tech: (tech) => setModal({ type: 'tech', tech }),
     print: (jobId, kind) => setModal({ type: 'print', jobId, kind }),
     backup: () => setModal({ type: 'backup' }),
-    whatsapp: (jobId, kind) => setModal({ type: 'wa', jobId, kind }),
+    whatsapp: (jobId, kind, ref) => setModal({ type: 'wa', jobId, kind, ref }),
   }), [view]) // eslint-disable-line
 
   const pending = store.jobsWithCalc.filter((j) => j.c.balance > 0).length
   const close = () => setModal(null)
 
-  const Sidebar = ({ mobile }) => (
+  const Sidebar = ({ mobile }) => renderSidebar(mobile)
+  const renderSidebar = (mobile) => (
     <aside className={cn('flex h-full flex-col border-r border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900', mobile ? 'w-72' : collapsed ? 'w-[76px]' : 'w-64', 'transition-[width] duration-200')}>
       <div className={cn('flex h-16 items-center gap-2.5 px-4', collapsed && !mobile && 'justify-center px-0')}>
         <span className="lv-grad grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow-md shadow-pink-500/30"><Wrench className="h-[18px] w-[18px]" strokeWidth={2.4} /></span>
@@ -123,11 +129,11 @@ function Shell() {
     <NavCtx.Provider value={nav}>
       <div className="lv-glow" />
       <div className="relative flex min-h-screen">
-        <div className="sticky top-0 hidden h-screen lg:block no-print"><Sidebar /></div>
+        <div className="sticky top-0 hidden h-screen lg:block no-print">{renderSidebar(false)}</div>
         {mobileNav && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="absolute inset-0 bg-slate-950/40 animate-fadeIn" onClick={() => setMobileNav(false)} />
-            <div className="absolute inset-y-0 left-0 animate-slideLeft"><Sidebar mobile /></div>
+            <div className="absolute inset-y-0 left-0 animate-slideLeft">{renderSidebar(true)}</div>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -152,7 +158,7 @@ function Shell() {
               </div>
             )}
             {editing ? <JobEditor key={editing.id || 'new' + (editing.carNo || '')} jobId={editing.id} initialCar={editing.carNo} /> : (
-              <div key={view} className="animate-up">
+              <div key={view} className="animate-fadeIn">
                 {view === 'dashboard' && <Dashboard />}
                 {view === 'jobs' && <Jobs />}
                 {view === 'vehicles' && <Vehicles />}
@@ -174,7 +180,7 @@ function Shell() {
       {modal?.type === 'backup' && <BackupModal onClose={close} />}
       {modal?.type === 'print' && <PrintView jobId={modal.jobId} kind={modal.kind} onClose={close} />}
       {modal?.type === 'pass' && <ChangePasswordModal onClose={close} />}
-      {modal?.type === 'wa' && <WhatsAppModal jobId={modal.jobId} kind={modal.kind} onClose={close} />}
+      {modal?.type === 'wa' && <WhatsAppModal key={modal.jobId + modal.kind + (modal.ref || '')} jobId={modal.jobId} kind={modal.kind} refId={modal.ref} onClose={close} />}
     </NavCtx.Provider>
   )
 }

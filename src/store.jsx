@@ -21,7 +21,7 @@ export function StoreProvider({ children }) {
     // users
     saveUser: (u) => set('users', (arr = []) => u.id && arr.some((x) => x.id === u.id) ? arr.map((x) => x.id === u.id ? u : x) : [...arr, { ...u, id: u.id || uid() }]),
     deleteUser: (id) => set('users', (arr = []) => arr.filter((x) => x.id !== id)),
-    logWhatsApp: (jobId, type, by) => set('jobs', (arr) => arr.map((j) => j.id === jobId ? { ...j, waLog: [...(j.waLog || []), { type, at: new Date().toISOString(), by }] } : j)),
+    logWhatsApp: (jobId, type, by, ref) => set('jobs', (arr) => arr.map((j) => j.id === jobId ? { ...j, waLog: [...(j.waLog || []), { type, at: new Date().toISOString(), by, ...(ref ? { ref } : {}) }] } : j)),
     // techs
     saveTech: (t) => set('techs', (arr) => t.id && arr.some((x) => x.id === t.id) ? arr.map((x) => x.id === t.id ? t : x) : [...arr, { ...t, id: t.id || uid() }]),
     deleteTech: (id) => set('techs', (arr) => arr.filter((x) => x.id !== id)),
@@ -60,9 +60,11 @@ export function StoreProvider({ children }) {
     deleteJob: (id) => setState((s) => {
       const job = s.jobs.find((j) => j.id === id)
       const ded = job?.deducted || {}
+      ;(job?.photos || []).forEach((ph) => import('./photos').then((m) => m.delPhoto(ph.id)))
       const parts = s.parts.map((p) => ded[p.id] ? { ...p, stock: (Number(p.stock) || 0) + ded[p.id] } : p)
       return { ...s, parts, jobs: s.jobs.filter((j) => j.id !== id) }
     }),
+    updateJob: (id, fn) => set('jobs', (arr) => arr.map((j) => j.id === id ? { ...j, ...fn(j) } : j)),
     setJobStatus: (id, status) => set('jobs', (arr) => arr.map((j) => j.id === id ? { ...j, status } : j)),
     addPayment: (id, payment) => set('jobs', (arr) => arr.map((j) => j.id === id ? { ...j, payments: [...(j.payments || []), { ...payment, id: uid() }] } : j)),
   }), [set])

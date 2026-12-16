@@ -4,6 +4,7 @@ import { Download, Upload, Copy, RotateCcw, Car, Wallet, Wrench, Package, Gauge,
 import { Modal, Drawer, Button, Field, Input, Select, Textarea, MoneyInput, Badge, Segmented, useUI, payTone, statusTone, cn } from './ui'
 import { useStore } from './store'
 import { saveFile } from './files'
+import { getPhotos, putPhoto } from './photos'
 import { PAY_MODES, EXP_MODES, EXP_CATEGORIES, PART_CATEGORIES, CAR_BRANDS, today, inr, km, fmtDate, fmtShort, calc, normCar, copyText, JOB_STATUS_LABEL, SPECS, TECH_STATUS } from './data'
 
 // ---------- Receive Payment ----------
@@ -232,17 +233,20 @@ export function BackupModal({ onClose }) {
   const [paste, setPaste] = useState('')
   const fileRef = useRef(null)
   const json = useMemo(() => JSON.stringify({ app: 'national-garage-crm', exportedAt: new Date().toISOString(), data: state }, null, 2), [state])
+  const photoIds = state.jobs.flatMap((j) => (j.photos || []).map((p) => p.id))
+  const buildJson = async () => JSON.stringify({ app: 'national-garage-crm', exportedAt: new Date().toISOString(), data: state, photos: await getPhotos(photoIds) })
   const doImport = (text) => {
     try {
       const o = JSON.parse(text)
       const d = o.data || o
       if (!Array.isArray(d.jobs) || !Array.isArray(d.parts)) throw new Error('bad')
+      if (o.photos) Object.entries(o.photos).forEach(([id, v]) => putPhoto(id, v))
       confirm({ title: 'Import backup?', message: `This will replace current data with ${d.jobs.length} job cards, ${d.parts.length} parts and ${(d.expenses || []).length} expenses.`, yes: 'Import & Replace', tone: 'primary',
         onYes: () => { replaceAll({ techs: [], expenses: [], meta: { nextJobNo: 1001 }, ...d }); toast('Backup imported successfully'); onClose() } })
     } catch (e) { toast('Invalid backup file', 'error') }
   }
   const download = async () => {
-    const r = await saveFile(`national-garage-backup-${today()}.json`, json)
+    const r = await saveFile(`national-garage-backup-${today()}.json`, await buildJson())
     toast(r === 'saved' ? 'Backup saved' : r === 'declined' ? 'Download cancelled' : 'Download blocked – use Copy JSON', r === 'saved' ? 'success' : 'info')
   }
   return (
@@ -251,10 +255,10 @@ export function BackupModal({ onClose }) {
         <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10"><Download className="h-4 w-4" /></span>
           <p className="mt-2 text-sm font-bold">Export JSON Backup</p>
-          <p className="mt-0.5 text-xs text-slate-500">{state.jobs.length} jobs · {state.parts.length} parts · {state.expenses.length} expenses</p>
+          <p className="mt-0.5 text-xs text-slate-500">{state.jobs.length} jobs · {state.parts.length} parts · {state.expenses.length} expenses · {photoIds.length} photos</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" icon={Download} onClick={download}>Download</Button>
-            <Button size="sm" icon={Copy} onClick={async () => toast((await copyText(json)) ? 'Backup JSON copied' : 'Copy failed', 'info')}>Copy JSON</Button>
+            <Button size="sm" icon={Copy} onClick={async () => toast((await copyText(await buildJson())) ? 'Backup JSON copied (with photos)' : 'Copy failed', 'info')}>Copy JSON</Button>
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
