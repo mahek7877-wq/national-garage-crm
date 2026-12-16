@@ -5,6 +5,7 @@ import { Modal, Drawer, Button, Field, Input, Select, Textarea, MoneyInput, Badg
 import { useStore } from './store'
 import { saveFile } from './files'
 import { getPhotos, putPhoto } from './photos'
+import { CloudPanel } from './cloudui'
 import { PAY_MODES, EXP_MODES, EXP_CATEGORIES, PART_CATEGORIES, CAR_BRANDS, today, inr, km, fmtDate, fmtShort, calc, normCar, copyText, JOB_STATUS_LABEL, SPECS, TECH_STATUS } from './data'
 
 // ---------- Receive Payment ----------
@@ -250,7 +251,9 @@ export function BackupModal({ onClose }) {
     toast(r === 'saved' ? 'Backup saved' : r === 'declined' ? 'Download cancelled' : 'Download blocked – use Copy JSON', r === 'saved' ? 'success' : 'info')
   }
   return (
-    <Modal open onClose={onClose} title="Backup & Restore" sub="All data is saved in this browser (localStorage)" width="max-w-xl">
+    <Modal open onClose={onClose} title="Backup & Restore" sub="Data lives in this browser — turn on cloud backup so it's never lost" width="max-w-xl">
+      <CloudPanel onDone={onClose} />
+      <p className="mb-2 text-xs font-bold text-slate-500">Manual backup file</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10"><Download className="h-4 w-4" /></span>

@@ -16,6 +16,7 @@ import PrintView from './pages/PrintView'
 import Login from './pages/Login'
 import UsersPage, { ChangePasswordModal } from './pages/Users'
 import WhatsAppModal from './pages/WhatsAppModal'
+import { CloudSync } from './cloudui'
 
 const NavCtx = createContext(null)
 export const useNav = () => useContext(NavCtx)
@@ -142,6 +143,7 @@ function Shell() {
               <Button variant="ghost" size="icon" icon={Menu} className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="Open menu" />
               <GlobalSearch />
               <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+                <CloudSync />
                 <Button variant="primary" icon={Plus} onClick={() => nav.newJob()} className="hidden sm:inline-flex">New Job Card</Button>
                 <Button variant="primary" size="icon" icon={Plus} onClick={() => nav.newJob()} className="sm:hidden" aria-label="New Job Card" />
                 <Button variant="secondary" icon={DatabaseBackup} onClick={nav.backup} className="hidden md:inline-flex">Backup</Button>
