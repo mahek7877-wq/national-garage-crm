@@ -16,7 +16,7 @@ export default function Jobs() {
   const list = useMemo(() => {
     const t = q.trim().toLowerCase(), nq = normCar(q)
     return jobsWithCalc.filter((j) => {
-      const okTab = tab === 'All' || (tab === 'Active' ? j.status !== 'Delivered' : tab === 'Insurance' ? j.insurance?.enabled : j.status === tab)
+      const okTab = tab === 'All' || (tab === 'Active' ? j.status !== 'Delivered' : tab === 'Approval' ? (j.quote?.status === 'Sent' || (j.extraWork || []).some((x) => x.status === 'Pending')) : j.status === tab)
       const okQ = !t || (nq && normCar(j.carNo).includes(nq)) || j.owner.toLowerCase().includes(t) || j.jobNo.toLowerCase().includes(t) || (j.mobile || '').replace(/\s/g, '').includes(t.replace(/\s/g, ''))
       return okTab && okQ && (seg === 'All' || j.segment === seg)
     }).sort((a, b) => (b.entryDate || '').localeCompare(a.entryDate || '') || (b.createdAt || 0) - (a.createdAt || 0))
@@ -25,7 +25,7 @@ export default function Jobs() {
     { value: 'Active', label: `Active (${jobsWithCalc.filter((j) => j.status !== 'Delivered').length})` },
     { value: 'All', label: `All (${jobsWithCalc.length})` },
     ...JOB_STATUS.map((s) => ({ value: s, label: `${JOB_STATUS_LABEL[s] || s} (${counts[s]})` })),
-    { value: 'Insurance', label: `Insurance (${jobsWithCalc.filter((j) => j.insurance?.enabled).length})` },
+    { value: 'Approval', label: `Awaiting approval (${jobsWithCalc.filter((j) => j.quote?.status === 'Sent' || (j.extraWork || []).some((x) => x.status === 'Pending')).length})` },
   ]
   return (
     <div>
@@ -56,7 +56,6 @@ export default function Jobs() {
                       {(j.extraWork || []).some((x) => x.status === 'Pending') && <Badge tone="rose" dot>Extra work · approval pending</Badge>}
                       {j.quote?.status === 'Sent' && <Badge tone="amber" dot>Quote awaiting approval</Badge>}
                       {j.quote?.status === 'Approved' && !j.finalized && <Badge tone="emerald">Quote approved</Badge>}
-                      {j.insurance?.enabled && <Badge tone="violet"><ShieldCheck className="h-3 w-3" />{j.insurance.status}</Badge>}
                     </div>
                     <p className="mt-1.5 truncate text-sm font-semibold">{j.owner} <span className="font-normal text-slate-500">· {carName(j)} · {j.fuel}</span></p>
                   </div>

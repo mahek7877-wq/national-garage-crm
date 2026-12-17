@@ -56,7 +56,7 @@ function Brand({ title, job }) {
         <span className="grid h-12 w-12 place-items-center rounded-xl bg-indigo-600 text-white"><Wrench className="h-6 w-6" strokeWidth={2.4} /></span>
         <div>
           <p className="text-2xl font-extrabold tracking-tight leading-none">National Garage</p>
-          <p className="mt-1 text-xs text-slate-500">Multi-brand 4-Wheeler Service · Denting & Painting · Insurance Claims</p>
+          <p className="mt-1 text-xs text-slate-500">Multi-brand 4-Wheeler Service · Repairs · Denting & Painting</p>
         </div>
       </div>
       <div className="text-right">
@@ -78,7 +78,6 @@ const KV = ({ k, v }) => <p className="flex justify-between gap-3 text-xs leadin
 
 function JobSheet({ job, techs, srcMap }) {
   const tn = (job.techIds || []).map((id) => techs.find((t) => t.id === id)?.name).filter(Boolean).join(', ')
-  const ins = job.insurance || {}
   return (
     <div className="text-[13px]">
       <Brand title={job.segment === 'Premium' ? 'PREMIUM JOB CARD & INSPECTION' : 'JOB CARD & INSPECTION SHEET'} job={job} />
@@ -93,11 +92,6 @@ function JobSheet({ job, techs, srcMap }) {
           <KV k="Mechanic(s) assigned" v={tn} /><KV k="Inspected & job card by" v={job.createdByName} /><KV k="Supervisor" v={job.supervisor} /><KV k="Expected Delivery" v={fmtDate(job.deliveryDate)} /><KV k="Status" v={JOB_STATUS_LABEL[job.status] || job.status} />
         </Box>
       </div>
-      {ins.enabled && (
-        <Box title="Insurance Claim" className="mt-3">
-          <div className="grid grid-cols-3 gap-x-5"><KV k="Company" v={ins.company} /><KV k="Policy No" v={ins.policy} /><KV k="Claim No" v={ins.claim} /><KV k="Surveyor" v={ins.surveyor} /><KV k="Surveyor Mobile" v={ins.surveyorMobile} /><KV k="Claim Status" v={ins.status} /></div>
-        </Box>
-      )}
       <div className="mt-3 grid grid-cols-[190px_1fr] gap-3">
         <Box title="Damage Marking">
           <CarDiagram damages={job.damages} className="max-h-[330px]" />
@@ -176,7 +170,6 @@ function BillDoc({ job, techs = [], mode }) {
   const src = isQuote && q ? q : job
   const c = isQuote && q ? (q.totals || calc(q)) : calc(job)
   const payc = calc(job)
-  const ins = job.insurance || {}
   const extras = (job.extraWork || []).filter((x) => x.status === 'Approved')
   return (
     <div className="text-[13px]">
@@ -187,7 +180,6 @@ function BillDoc({ job, techs = [], mode }) {
         </Box>
         <Box title="Vehicle">
           <KV k="Registration" v={job.carNo} /><KV k="Car" v={carName(job)} /><KV k="Odometer" v={km(job.curKm)} />{!isQuote && <KV k="Next Service" v={km(job.nextKm)} />}
-          {ins.enabled && <KV k="Insurance" v={`${ins.company} · ${ins.claim}`} />}
         </Box>
       </div>
       <ItemTables parts={src.parts || []} faults={src.faults || []} />

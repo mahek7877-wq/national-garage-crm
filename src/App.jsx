@@ -155,8 +155,8 @@ function Shell() {
           <main className="mx-auto w-full max-w-[1400px] flex-1 px-3 py-5 sm:px-6 sm:py-7">
             {user.defaultPass && !user.passHash && (
               <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                <AlertTriangle className="h-4 w-4 shrink-0" /><span className="flex-1">You are signed in with the default password <b>admin@123</b>. Anyone who knows it can open this app.</span>
-                <Button size="sm" variant="primary" icon={KeyRound} onClick={() => setModal({ type: 'pass' })}>Change password</Button>
+                <AlertTriangle className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1"><span className="sm:hidden">Default password in use — please change it.</span><span className="hidden sm:inline">You are signed in with the default password <b>admin@123</b>. Anyone who knows it can open this app.</span></span>
+                <Button size="sm" variant="primary" icon={KeyRound} onClick={() => setModal({ type: 'pass' })}>Change</Button>
               </div>
             )}
             {editing ? <JobEditor key={editing.id || 'new' + (editing.carNo || '')} jobId={editing.id} initialCar={editing.carNo} /> : (

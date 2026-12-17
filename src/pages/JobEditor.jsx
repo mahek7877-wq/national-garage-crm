@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import { useNav, useAuth } from '../App'
 import { Card, CardHeader, Badge, Button, Input, Select, Field, MoneyInput, Toggle, Segmented, Stepper, Avatar, useUI, statusTone, payTone, cn, SegmentBadge } from '../ui'
 import { CarDiagram, FuelGauge } from '../visuals'
-import { blankJob, calc, normCar, formatCar, inr, km, fmtDate, uid, MAKES, FUELS, CLAIM_STATUS, JOB_STATUS, JOB_STATUS_LABEL, ACCESSORIES, FAULTS, DAMAGE_TYPES, PAY_MODES, whatsappSummary, copyText, fuelLabel, SEGMENTS, segmentFor, PREMIUM_CHECKS, PREMIUM_FAULTS, REGULAR_MAKES, PREMIUM_MAKES, today, makeQuote, extraTotal } from '../data'
+import { blankJob, calc, normCar, formatCar, inr, km, fmtDate, uid, MAKES, FUELS, JOB_STATUS, JOB_STATUS_LABEL, ACCESSORIES, FAULTS, DAMAGE_TYPES, PAY_MODES, whatsappSummary, copyText, fuelLabel, SEGMENTS, segmentFor, PREMIUM_CHECKS, PREMIUM_FAULTS, REGULAR_MAKES, PREMIUM_MAKES, today, makeQuote, extraTotal } from '../data'
 import { modelsFor, variantsFor } from '../models'
 import { putPhoto, delPhoto, compressImage, usePhoto } from '../photos'
 
@@ -13,7 +13,6 @@ const TABS = [
   { id: 'inspect', label: 'Intake Inspection', icon: ScanSearch },
   { id: 'faults', label: 'Problems', icon: Wrench },
   { id: 'billing', label: 'Quotation & Bill', icon: Receipt },
-  { id: 'team', label: 'Insurance', icon: ShieldCheck },
 ]
 
 export default function JobEditor({ jobId, initialCar }) {
@@ -95,7 +94,7 @@ export default function JobEditor({ jobId, initialCar }) {
           <p className="text-xs text-slate-500">{d.id ? `Created ${fmtDate(d.entryDate)} by ${d.createdByName || '—'}` : 'Start by assigning the mechanic — billing updates live'}</p>
         </div>
         {d.id && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex w-full gap-1.5 overflow-x-auto scrollbar-none sm:w-auto">
             <Button size="sm" icon={Printer} onClick={() => { if (dirty) save(false, {}, { wa: false, quiet: true }); nav.print(d.id, 'jobcard') }}>Job Card</Button>
             <Button size="sm" icon={FileText} onClick={() => { if (dirty) save(false, {}, { wa: false, quiet: true }); nav.print(d.id, 'quote') }}>Quotation</Button>
             <Button size="sm" icon={Receipt} onClick={() => { if (dirty) save(false, {}, { wa: false, quiet: true }); nav.print(d.id, 'invoice') }}>Final Bill</Button>
@@ -146,7 +145,6 @@ export default function JobEditor({ jobId, initialCar }) {
               {t.id === 'faults' && d.faults.length > 0 && <span className={cn('rounded-full px-1.5 text-[10px]', tab === t.id ? 'bg-white/20' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300')}>{d.faults.length}</span>}
               {t.id === 'inspect' && (d.damages.length + (d.photos || []).length) > 0 && <span className={cn('rounded-full px-1.5 text-[10px]', tab === t.id ? 'bg-white/20' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300')}>{[d.damages.length ? `${d.damages.length} pin${d.damages.length > 1 ? 's' : ''}` : '', (d.photos || []).length ? `${d.photos.length} photo${d.photos.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span>}
               {t.id === 'billing' && pendingExtra.length > 0 && <span className="h-2 w-2 rounded-full bg-rose-500" />}
-              {t.id === 'team' && <span className={cn('text-[10px] font-medium', tab === t.id ? 'text-white/70' : 'text-slate-400')}>{d.insurance?.enabled ? 'Claim' : 'optional'}</span>}
             </button>
           ))}
         </div>
@@ -158,7 +156,6 @@ export default function JobEditor({ jobId, initialCar }) {
           {tab === 'inspect' && <InspectTab d={d} up={up} />}
           {tab === 'faults' && <FaultsTab d={d} up={up} />}
           {tab === 'billing' && <BillingTab d={d} up={up} save={save} />}
-          {tab === 'team' && <TeamTab d={d} up={up} />}
           <div className="flex justify-between pt-1">
             <Button icon={ChevronLeft} disabled={tabIdx === 0} onClick={() => setTab(TABS[tabIdx - 1].id)}>Back</Button>
             {tabIdx < TABS.length - 1
@@ -280,50 +277,6 @@ function VehicleTab({ d, up, prevVisits, last }) {
             <button type="button" onClick={() => setCustomMode(true)}
               className={cn('rounded-full border px-4 py-2 text-sm font-bold transition', customMode ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900')}>Custom KM</button>
             {customMode && <Input type="number" className="w-36 num animate-fadeIn" value={d.interval} onChange={(e) => up({ interval: Number(e.target.value) })} placeholder="e.g. 7500" />}
-          </div>
-        </div>
-      </Card>
-    </>
-  )
-}
-
-// ---------------- Team Tab ----------------
-function TeamTab({ d, up }) {
-  const { state } = useStore()
-  const ins = d.insurance
-  const setIns = (patch) => up({ insurance: { ...ins, ...patch } })
-  return (
-    <>
-      <Card>
-        <CardHeader title="Insurance Claim" sub="Optional — only if the repair goes through the customer's insurance" icon={ShieldCheck} />
-        <div className="px-5 pb-5">
-          <Segmented className="w-full sm:w-auto" value={ins.enabled ? 'ins' : 'cash'} onChange={(v) => setIns({ enabled: v === 'ins' })}
-            options={[{ value: 'cash', label: 'Non-Insurance (Cash / Self-Pay)' }, { value: 'ins', label: 'Insurance Claim' }]} />
-          <div className={cn('grid transition-all duration-300', ins.enabled ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0')}>
-            <div className="overflow-hidden">
-              <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-500/30 dark:bg-violet-500/5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Insurance Company"><Input value={ins.company} onChange={(e) => setIns({ company: e.target.value })} placeholder="e.g. ICICI Lombard" list="ins-cos" /></Field>
-                  <datalist id="ins-cos">{['ICICI Lombard', 'Bajaj Allianz', 'HDFC ERGO', 'Tata AIG', 'New India Assurance', 'United India Insurance', 'Reliance General', 'SBI General', 'Digit Insurance'].map((x) => <option key={x} value={x} />)}</datalist>
-                  <Field label="Policy Number"><Input value={ins.policy} onChange={(e) => setIns({ policy: e.target.value })} /></Field>
-                  <Field label="Claim Number"><Input value={ins.claim} onChange={(e) => setIns({ claim: e.target.value })} /></Field>
-                  <Field label="Surveyor Name"><Input value={ins.surveyor} onChange={(e) => setIns({ surveyor: e.target.value })} /></Field>
-                  <Field label="Surveyor Mobile"><Input value={ins.surveyorMobile} inputMode="tel" onChange={(e) => setIns({ surveyorMobile: e.target.value })} /></Field>
-                </div>
-                <p className="mb-2 mt-4 text-xs font-semibold text-slate-600 dark:text-slate-400">Claim Status</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {CLAIM_STATUS.map((s, i) => {
-                    const idx = CLAIM_STATUS.indexOf(ins.status)
-                    return (
-                      <button key={s} onClick={() => setIns({ status: s })}
-                        className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition', s === ins.status ? 'border-violet-600 bg-violet-600 text-white' : i < idx ? 'border-violet-200 bg-violet-100 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300' : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900')}>
-                        {i < idx && <Check className="h-3 w-3" />}{s}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </Card>
@@ -820,7 +773,7 @@ function StartTeam({ d, up }) {
             <p className="text-[11px] font-semibold text-slate-500">Inspection done by & Job card made by</p>
             <p className="truncate text-sm font-bold">{d.createdByName || '—'}</p>
           </div>
-          <Badge tone="slate"><Lock className="h-3 w-3" />Same person · logged-in</Badge>
+          <Badge tone="slate" className="hidden sm:inline-flex"><Lock className="h-3 w-3" />Same person · logged-in</Badge><Lock className="h-4 w-4 shrink-0 text-slate-400 sm:hidden" />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Supervisor"><Input value={d.supervisor} onChange={(e) => up({ supervisor: e.target.value })} /></Field>

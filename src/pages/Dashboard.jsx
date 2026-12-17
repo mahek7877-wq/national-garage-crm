@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
-import { Car, ShieldCheck, Wallet, TrendingUp, TrendingDown, IndianRupee, PackageX, Plus, Receipt, Package, ClipboardList, ArrowUpRight, Printer, MessageCircle, Users, HandCoins } from 'lucide-react'
+import { Car, Hourglass, Wallet, TrendingUp, TrendingDown, IndianRupee, PackageX, Plus, Receipt, Package, ClipboardList, ArrowUpRight, Printer, MessageCircle, Users, HandCoins } from 'lucide-react'
 import { useStore } from '../store'
 import { useNav, useAuth } from '../App'
 import { Card, CardHeader, Badge, Button, Stat, Avatar, statusTone, payTone, techTone, useUI, cn } from '../ui'
@@ -15,7 +15,7 @@ export default function Dashboard() {
 
   const k = useMemo(() => {
     const active = jobsWithCalc.filter((j) => j.status !== 'Delivered')
-    const claims = jobsWithCalc.filter((j) => j.insurance?.enabled && j.insurance.status !== 'Settled')
+    const approvals = jobsWithCalc.filter((j) => j.quote?.status === 'Sent' || (j.extraWork || []).some((x) => x.status === 'Pending'))
     const pending = jobsWithCalc.reduce((s, j) => s + j.c.balance, 0)
     const pendingCount = jobsWithCalc.filter((j) => j.c.balance > 0).length
     const todayColl = allPayments.filter((p) => p.date === t).reduce((s, p) => s + Number(p.amount), 0)
@@ -25,7 +25,7 @@ export default function Dashboard() {
     const mExp = state.expenses.filter((e) => e.date.startsWith(month)).reduce((s, e) => s + Number(e.amount), 0)
     const low = state.parts.filter((p) => Number(p.stock) <= Number(p.min))
     const yColl = allPayments.filter((p) => p.date === daysAgo(1)).reduce((s, p) => s + Number(p.amount), 0)
-    return { active, claims, pending, pendingCount, todayColl, todayExp, mColl, mExp, low, yColl }
+    return { active, approvals, pending, pendingCount, todayColl, todayExp, mColl, mExp, low, yColl }
   }, [jobsWithCalc, allPayments, state.expenses, state.parts, t])
 
   const chart = useMemo(() => Array.from({ length: 7 }, (_, i) => {
@@ -69,8 +69,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Active Vehicles in Garage" value={k.active.length} icon={Car} tone="indigo" onClick={() => nav.go('jobs')}
           foot={<span>{k.active.filter((j) => j.segment === 'Premium').length} premium · {k.active.filter((j) => j.status === 'Ready for Delivery').length} ready for delivery</span>} />
-        <Stat label="Active Insurance Claims" value={k.claims.length} icon={ShieldCheck} tone="violet" onClick={() => nav.go('jobs')}
-          foot={<span>{k.claims.filter((j) => j.insurance.status === 'Survey Pending').length} survey pending</span>} />
+        <Stat label="Waiting Customer Approval" value={k.approvals.length} icon={Hourglass} tone={k.approvals.length ? 'violet' : 'emerald'} onClick={() => nav.go('jobs')}
+          foot={<span>{k.approvals.length ? k.approvals.slice(0, 2).map((j) => j.carNo).join(' · ') : 'No quotation or extra work pending'}</span>} />
         <Stat label="Total Pending Udhari" value={inr(k.pending)} icon={Wallet} tone="rose" onClick={() => nav.go('udhari')}
           foot={<span>{k.pendingCount} customers to collect</span>} />
         <Stat label="Low Stock Alerts" value={k.low.length} icon={PackageX} tone={k.low.length ? 'amber' : 'emerald'} onClick={() => nav.go('inventory')}
@@ -154,8 +154,7 @@ export default function Dashboard() {
                       <button onClick={() => nav.history(j.carNo)} className="font-bold hover:text-indigo-600 whitespace-nowrap">{j.carNo}</button>{j.segment === 'Premium' && <span className="ml-1.5 text-amber-500" title="Premium">★</span>}
                       <p className="text-xs text-slate-500 whitespace-nowrap">{j.owner} · {j.model}</p>
                     </td>
-                    <td className="px-3 py-3"><Badge tone={statusTone(j.status)} dot>{JOB_STATUS_LABEL[j.status] || j.status}</Badge>{j.insurance?.enabled && <Badge tone="violet" className="ml-1">Insurance</Badge>}</td>
-                    <td className="px-3 py-3 text-right font-semibold num whitespace-nowrap">{inr(j.c.grand)}</td>
+                    <td className="px-3 py-3"><Badge tone={statusTone(j.status)} dot>{JOB_STATUS_LABEL[j.status] || j.status}</Badge></td>
                     <td className="px-3 py-3"><Badge tone={payTone(j.c.payStatus)}>{j.c.payStatus}</Badge></td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">

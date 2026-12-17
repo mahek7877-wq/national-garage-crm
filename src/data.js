@@ -35,7 +35,6 @@ export const SPECS = ['Engine Expert', 'AC & Electrical', 'Denting & Painting', 
 export const TECH_STATUS = ['Available', 'Busy', 'On Leave']
 export const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer']
 export const EXP_MODES = ['Cash', 'UPI', 'Bank']
-export const CLAIM_STATUS = ['Survey Pending', 'Estimate Sent', 'Approved', 'Work In Progress', 'Settled']
 export const JOB_STATUS = ['Pending Estimate', 'In Progress', 'Waiting for Parts', 'Ready for Delivery', 'Delivered']
 export const JOB_STATUS_LABEL = { 'In Progress': 'Approved / In Progress' }
 export const EXP_CATEGORIES = [
@@ -43,7 +42,7 @@ export const EXP_CATEGORIES = [
   'Shop Rent / Electricity / Water Bill', 'Tools & Workshop Consumables', 'Washing / Cleaning Material',
   'Outsourcing (Lathe / Denting / Towing)', 'Other Misc Expense',
 ]
-export const ACCESSORIES = ['Spare Wheel (Stepney)', 'Jack & Tool Kit', 'Floor Mats', 'Stereo/Display', 'Battery', 'RC/Insurance Copy']
+export const ACCESSORIES = ['Spare Wheel (Stepney)', 'Jack & Tool Kit', 'Floor Mats', 'Stereo/Display', 'Battery', 'RC / Documents']
 export const FAULTS = {
   'Engine': ['Engine Overheating', 'Oil Leakage', 'Starting Problem', 'Engine Noise', 'Low Pickup / Mileage', 'Check Engine Light On', 'Exhaust Smoke'],
   'Brakes & Clutch': ['Brake Squeaking/Noise', 'Hard/Spongy Brake Pedal', 'Clutch Slipping', 'Hard Gear Shifting'],
@@ -121,19 +120,18 @@ export function seedTechs() {
 
 const partLine = (sku, qty, parts) => { const p = parts.find((x) => x.sku === sku); return { id: uid(), partId: p.id, name: p.name, qty, price: p.sell } }
 const pay = (d, amount, mode, remark = '') => ({ id: uid(), date: daysAgo(d), amount, mode, remark })
-const noIns = { enabled: false, company: '', policy: '', claim: '', surveyor: '', surveyorMobile: '', status: 'Survey Pending' }
 const acc = (missing = []) => Object.fromEntries(ACCESSORIES.map((a) => [a, !missing.includes(a)]))
 
 export function blankJob() {
   return {
     id: '', jobNo: '', carNo: '', owner: '', mobile: '', address: '', make: 'Maruti Suzuki', model: '', fuel: 'Petrol',
-    prevKm: '', curKm: '', interval: 10000, nextKm: '', insurance: { ...noIns }, techIds: [], supervisor: 'Anil Deshpande',
+    prevKm: '', curKm: '', interval: 10000, nextKm: '', techIds: [], supervisor: 'Anil Deshpande',
     entryDate: today(), deliveryDate: daysAgo(-2), fuelLevel: 50, damages: [], accessories: acc(), faults: [], parts: [],
     autoDeduct: true, deducted: {}, discount: 0, discountType: '₹', gst: false, payments: [], status: 'Pending Estimate', notes: '',
     segment: 'Regular', variant: '', photos: [], quote: null, extraWork: [], premiumChecks: {}, createdBy: '', createdByName: '', finalized: false, finalizedAt: '', finalizedBy: '', waLog: [],
   }
 }
-export const normalizeJob = (j) => ({ ...blankJob(), segment: segmentFor(j.make), createdByName: j.createdByName || j.supervisor || '', ...j })
+export const normalizeJob = ({ insurance, ...j }) => ({ ...blankJob(), segment: segmentFor(j.make), ...j, createdByName: j.createdByName || j.supervisor || '', accessories: Object.fromEntries(Object.entries(j.accessories || blankJob().accessories).map(([k, v]) => [k === 'RC/Insurance Copy' ? 'RC / Documents' : k, v])) })
 
 export function seedJobs(parts) {
   const L = (sku, q) => partLine(sku, q, parts)
@@ -168,13 +166,11 @@ export function seedJobs(parts) {
       parts: [L('EO530', 1), L('OF101', 1), L('SP606', 1), L('AF202', 1)], payments: [pay(2, 2000, 'Cash', 'Advance'), pay(1, 4110, 'UPI', 'Balance cleared')], status: 'Delivered' }),
     mk({ jobNo: 'NG-1006', carNo: 'MH 14 CX 4521', owner: 'Sneha Deshmukh', mobile: '97300 56129', address: 'Rose Villa, Aundh, Pune', make: 'Hyundai', model: 'Creta SX', fuel: 'Diesel',
       prevKm: 38200, curKm: 45310, interval: 10000, techIds: ['t2'], entryDate: daysAgo(3), deliveryDate: daysAgo(-3), fuelLevel: 50,
-      insurance: { enabled: true, company: 'ICICI Lombard', policy: '3001/2468/1357', claim: 'CLM-ICL-88213', surveyor: 'Mahesh Gokhale', surveyorMobile: '98500 12784', status: 'Approved' },
       damages: [{ id: uid(), x: 30, y: 46, type: 'D', note: 'Left front door dent' }, { id: uid(), x: 50, y: 7, type: 'C', note: 'Front bumper cracked' }, { id: uid(), x: 70, y: 30, type: 'S', note: 'Right fender scratch' }],
       faults: [{ name: 'Denting & Painting', labour: 9500 }, { name: 'Windshield/Mirror Replacement', labour: 1200 }], parts: [L('HL220', 1)], gst: true,
       payments: [pay(3, 5000, 'Bank Transfer', 'Customer share advance')], status: 'Waiting for Parts' }),
     mk({ jobNo: 'NG-1007', carNo: 'MH 12 ZX 5050', owner: 'Deepak Patil', mobile: '98903 40027', address: 'Market Yard Road, Gultekdi, Pune', make: 'Mahindra', model: 'Bolero Neo', fuel: 'Diesel',
       prevKm: 80500, curKm: 88740, interval: 10000, techIds: ['t2', 't1'], entryDate: daysAgo(3), deliveryDate: daysAgo(-4), fuelLevel: 25,
-      insurance: { enabled: true, company: 'Bajaj Allianz', policy: 'OG-25-1902-1801', claim: 'BA-MOT-55102', surveyor: 'Rohit Bhide', surveyorMobile: '99234 66510', status: 'Survey Pending' },
       damages: [{ id: uid(), x: 50, y: 93, type: 'D', note: 'Rear bumper pushed in' }, { id: uid(), x: 26, y: 80, type: 'P', note: 'Rust near left rear arch' }],
       faults: [{ name: 'Denting & Painting', labour: 7800 }, { name: 'Exhaust Smoke', labour: 900 }], parts: [L('FF303', 1)],
       payments: [], status: 'In Progress' }),
@@ -271,7 +267,6 @@ export function whatsappSummary(job, techs) {
     `Car: *${job.carNo}* (${carName(job)}, ${job.fuel})`,
     `Owner: ${job.owner}`,
     `Odometer: ${km(job.curKm)}  |  Next service: ${km(job.nextKm)}`,
-    job.insurance?.enabled ? `Insurance: ${job.insurance.company} – Claim ${job.insurance.claim} (${job.insurance.status})` : null,
     tn ? `Mechanic: ${tn}` : null,
     job.createdByName ? `Job card by: ${job.createdByName}` : null,
     ``,
