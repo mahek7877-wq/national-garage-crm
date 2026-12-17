@@ -231,7 +231,6 @@ export default function Dashboard() {
           </div>
         </Card>
       </div>
-      <p className="text-center text-[11px] text-slate-400">Sample garage data is pre-loaded so you can explore — use Backup → Reset or edit anything freely.</p>
     </div>
   )
 }

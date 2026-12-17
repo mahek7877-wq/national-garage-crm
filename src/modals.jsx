@@ -4,6 +4,7 @@ import { Download, Upload, Copy, RotateCcw, Car, Wallet, Wrench, Package, Gauge,
 import { Modal, Drawer, Button, Field, Input, Select, Textarea, MoneyInput, Badge, Segmented, useUI, payTone, statusTone, cn } from './ui'
 import { useStore } from './store'
 import { saveFile } from './files'
+import { readStash, dropStash } from './data'
 import { getPhotos, putPhoto } from './photos'
 import { CloudPanel } from './cloudui'
 import { PAY_MODES, EXP_MODES, EXP_CATEGORIES, PART_CATEGORIES, CAR_BRANDS, today, inr, km, fmtDate, fmtShort, calc, normCar, copyText, JOB_STATUS_LABEL, SPECS, TECH_STATUS } from './data'
@@ -229,7 +230,8 @@ export function HistoryDrawer({ carNo, onClose, onOpenJob }) {
 
 // ---------- Backup ----------
 export function BackupModal({ onClose }) {
-  const { state, replaceAll, reset } = useStore()
+  const { state, replaceAll, reset, clearAll } = useStore()
+  const [stash, setStash] = useState(readStash)
   const { toast, confirm } = useUI()
   const [paste, setPaste] = useState('')
   const fileRef = useRef(null)
@@ -276,7 +278,11 @@ export function BackupModal({ onClose }) {
         <Textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder='{"app":"national-garage-crm", ...}' className="font-mono text-xs" />
       </Field>
       <div className="mt-3 flex flex-wrap justify-between gap-2">
-        <Button size="sm" variant="ghost" icon={RotateCcw} className="text-rose-600" onClick={() => confirm({ title: 'Reset to sample data?', message: 'All current data will be replaced with fresh National Garage sample data.', yes: 'Reset', onYes: () => { reset(); toast('Sample data restored'); onClose() } })}>Reset to sample data</Button>
+        <div className="flex flex-wrap gap-1">
+          <Button size="sm" variant="ghost" icon={RotateCcw} className="text-rose-600" onClick={() => confirm({ title: 'Clear all data?', message: 'All job cards, udhari, payments, expenses and photos will be removed. Parts list (stock 0), mechanics and logins stay. You can undo this from here.', yes: 'Clear data', onYes: () => { clearAll(); setStash(readStash()); toast('All data cleared — fresh start') } })}>Clear all data</Button>
+          {stash && <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => confirm({ title: 'Undo the reset?', message: `Bring back the data from before the reset (${new Date(stash.at).toLocaleString('en-IN')}: ${stash.state.jobs.length} job cards, ${stash.state.expenses.length} expenses).`, yes: 'Undo reset', tone: 'primary', onYes: () => { replaceAll(stash.state); dropStash(); setStash(null); toast('Old data restored'); onClose() } })}>Undo reset</Button>}
+          <Button size="sm" variant="ghost" onClick={() => confirm({ title: 'Load demo data?', message: 'Current data will be replaced with National Garage sample/demo data.', yes: 'Load demo', onYes: () => { clearAll(); reset(); setStash(readStash()); toast('Demo data loaded'); onClose() } })}>Load demo data</Button>
+        </div>
         <Button size="sm" variant="primary" icon={CheckCircle2} disabled={!paste.trim()} onClick={() => doImport(paste)}>Import pasted JSON</Button>
       </div>
     </Modal>

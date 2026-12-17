@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { loadState, saveState, seedAll, uid, calc, normCar, migrate } from './data'
+import { loadState, saveState, seedAll, uid, calc, normCar, migrate, freshState, stashState } from './data'
 
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
@@ -13,6 +13,7 @@ export function StoreProvider({ children }) {
 
   const actions = useMemo(() => ({
     replaceAll: (s) => setState(migrate(s)),
+    clearAll: () => setState((cur) => { stashState(cur); return freshState(cur) }),
     reset: () => setState((cur) => ({ ...seedAll(), users: cur.users && cur.users.length ? cur.users : seedAll().users })),
     // parts
     savePart: (p) => set('parts', (arr) => p.id && arr.some((x) => x.id === p.id) ? arr.map((x) => x.id === p.id ? p : x) : [{ ...p, id: p.id || uid() }, ...arr]),

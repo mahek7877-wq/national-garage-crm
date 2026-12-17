@@ -235,13 +235,45 @@ export const defaultAdmin = () => ({ id: 'u_admin', name: 'Garage Admin', userna
 
 export function seedAll() {
   const parts = seedParts()
-  return { parts, techs: seedTechs(), jobs: seedJobs(parts), expenses: seedExpenses(), users: [defaultAdmin()], meta: { nextJobNo: 1015, version: 2 } }
+  return { parts, techs: seedTechs(), jobs: seedJobs(parts), expenses: seedExpenses(), users: [defaultAdmin()], meta: { nextJobNo: 1015, version: 3, resetDone: true } }
 }
 
+// Clean start for real use: no job cards, udhari, expenses or photos.
+// Keeps the parts catalogue (stock set to 0), the mechanics and the logins.
+export function freshState(cur) {
+  const b = cur || {}
+  return {
+    parts: (b.parts && b.parts.length ? b.parts : seedParts()).map((p) => ({ ...p, stock: 0 })),
+    techs: (b.techs && b.techs.length ? b.techs : seedTechs()).map((t) => ({ ...t, status: 'Available' })),
+    jobs: [], expenses: [],
+    users: b.users && b.users.length ? b.users : [defaultAdmin()],
+    meta: { nextJobNo: 1001, version: 3, resetDone: true },
+  }
+}
+export const STASH_KEY = 'national-garage-before-reset'
+export function stashState(s) { try { localStorage.setItem(STASH_KEY, JSON.stringify({ at: new Date().toISOString(), state: s })) } catch (e) {} }
+export function readStash() { try { return JSON.parse(localStorage.getItem(STASH_KEY) || 'null') } catch (e) { return null } }
+export function dropStash() { try { localStorage.removeItem(STASH_KEY) } catch (e) {} }
+
 const KEY = 'national-garage-crm-v1'
+const RESET_FLAG = 'national-garage-reset-2026-12'  // one-time owner-requested reset per device
 export function loadState() {
-  try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.jobs && s.parts) return migrate(s) } } catch (e) {}
-  return seedAll()
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw)
+      if (s && s.jobs && s.parts) {
+        const m = migrate(s)
+        // one-time reset requested by the owner: clear the old/sample data, keep a copy for undo
+        let done = true
+        try { done = !!localStorage.getItem(RESET_FLAG) || !!m.meta?.resetDone; localStorage.setItem(RESET_FLAG, '1') } catch (e) {}
+        if (!done) { stashState(m); return freshState(m) }
+        return m
+      }
+    }
+  } catch (e) {}
+  try { localStorage.setItem(RESET_FLAG, '1') } catch (e) {}
+  return freshState(null)
 }
 export function migrate(s) {
   return { techs: [], expenses: [], users: [], meta: { nextJobNo: 1001 }, ...s, jobs: (s.jobs || []).map(normalizeJob), users: s.users && s.users.length ? s.users : [defaultAdmin()] }
