@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
-import { Download, Upload, Copy, RotateCcw, Car, Wallet, Wrench, Package, Gauge, FileJson, CheckCircle2 } from 'lucide-react'
-import { Modal, Drawer, Button, Field, Input, Select, Textarea, MoneyInput, Badge, Segmented, useUI, payTone, statusTone, cn } from './ui'
+import { Download, Upload, Copy, RotateCcw, Car, Wallet, Wrench, Package, Gauge, FileJson, CheckCircle2, Trash2, KeyRound } from 'lucide-react'
+import { Modal, Drawer, Button, Field, Input, Select, Textarea, MoneyInput, Badge, Segmented, Toggle, useUI, payTone, statusTone, cn } from './ui'
 import { useStore } from './store'
+import { useAuth } from './App'
 import { saveFile } from './files'
 import { readStash, dropStash } from './data'
 import { getPhotos, putPhoto } from './photos'
 import { CloudPanel } from './cloudui'
-import { PAY_MODES, EXP_MODES, EXP_CATEGORIES, PART_CATEGORIES, CAR_BRANDS, today, inr, km, fmtDate, fmtShort, calc, normCar, copyText, JOB_STATUS_LABEL, SPECS, TECH_STATUS } from './data'
+import { PAY_MODES, EXP_MODES, EXP_CATEGORIES, PART_CATEGORIES, CAR_BRANDS, today, inr, km, fmtDate, fmtShort, calc, normCar, copyText, JOB_STATUS_LABEL, SPECS, TECH_STATUS, uid, hashPass } from './data'
 
 // ---------- Receive Payment ----------
 export function ReceivePaymentModal({ jobId, onClose }) {
@@ -124,23 +125,72 @@ export function PartDrawer({ part, onClose }) {
 
 // ---------- Technician ----------
 export function TechModal({ tech, onClose }) {
-  const { saveTech } = useStore()
-  const { toast } = useUI()
-  const [f, setF] = useState(() => tech?.id ? { ...tech } : { name: '', mobile: '', spec: SPECS[0], status: 'Available' })
-  const submit = () => {
+  const { state, saveTech, deleteTech, saveUser } = useStore()
+  const { user } = useAuth()
+  const { toast, confirm } = useUI()
+  const isOwner = user.role === 'Owner / Admin'
+  const [f, setF] = useState(() => ({ name: '', mobile: '', altMobile: '', address: '', spec: SPECS[0], status: 'Available', joinDate: '', payType: 'Monthly', pay: '', notes: '', ...(tech?.id ? tech : {}) }))
+  const login = tech?.id ? (state.users || []).find((u) => u.techId === tech.id) : null
+  const [lg, setLg] = useState({ username: login?.username || '', password: '', disabled: !!login?.disabled })
+  const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e })
+  const submit = async () => {
     if (!f.name.trim()) return toast('Name is required', 'error')
-    saveTech(f); toast(tech?.id ? 'Technician updated' : 'Technician added'); onClose()
+    const id = f.id || uid()
+    saveTech({ ...f, id, name: f.name.trim(), pay: f.pay === '' ? '' : Number(f.pay) || 0 })
+    // optional app login for this staff member
+    if (isOwner && (login || lg.username.trim())) {
+      const uname = lg.username.trim().toLowerCase()
+      if (uname) {
+        if ((state.users || []).some((u) => u.username === uname && u.id !== login?.id)) { toast('That login username is already taken — staff saved, login not changed', 'error'); return onClose() }
+        if (!login && lg.password.length < 4) { toast('Staff saved. Set a password (min 4 characters) to create the login', 'error'); return }
+        let u = login ? { ...login, name: f.name.trim(), username: uname, disabled: lg.disabled } : { id: uid(), name: f.name.trim(), username: uname, role: 'Mechanic', techId: id, disabled: false }
+        if (lg.password) { const salt = uid(); u = { ...u, salt, passHash: await hashPass(lg.password, salt), defaultPass: false } }
+        saveUser(u)
+      }
+    }
+    toast(tech?.id ? 'Staff details updated' : 'Staff added')
+    onClose()
   }
+  const remove = () => confirm({ title: 'Remove this staff member?', message: `${tech.name} will be removed from Manpower. Old job cards keep their name.`, onYes: () => { deleteTech(tech.id); toast('Staff removed'); onClose() } })
   return (
-    <Modal open onClose={onClose} title={tech?.id ? 'Edit Technician' : 'Add Technician'}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit}>Save</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Full Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
-        <Field label="Mobile Number"><Input value={f.mobile} inputMode="tel" onChange={(e) => setF({ ...f, mobile: e.target.value })} placeholder="98XXX XXXXX" /></Field>
+    <Drawer open onClose={onClose} width="max-w-lg" title={tech?.id ? `Edit Staff — ${tech.name}` : 'Add Staff'} sub="Mechanic / technician details"
+      footer={<>{tech?.id && <Button variant="ghost" icon={Trash2} className="mr-auto text-rose-600" onClick={remove}>Remove</Button>}<Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit}>Save changes</Button></>}>
+      <div className="space-y-5">
+        <section className="space-y-3">
+          <p className="text-xs font-bold text-slate-500">Personal</p>
+          <Field label="Full name"><Input value={f.name} onChange={set('name')} placeholder="e.g. Ramesh Sharma" /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Mobile number"><Input value={f.mobile} inputMode="tel" onChange={set('mobile')} placeholder="98XXX XXXXX" /></Field>
+            <Field label="Alternate / family number"><Input value={f.altMobile || ''} inputMode="tel" onChange={set('altMobile')} placeholder="Optional" /></Field>
+          </div>
+          <Field label="Address"><Input value={f.address || ''} onChange={set('address')} placeholder="Area, City" /></Field>
+        </section>
+        <section className="space-y-3">
+          <p className="text-xs font-bold text-slate-500">Work</p>
+          <Field label="Specialization / Role"><Select value={f.spec} onChange={set('spec')} options={SPECS} /></Field>
+          <Field label="Status"><Segmented value={f.status} onChange={set('status')} options={TECH_STATUS} /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Joining date"><Input type="date" value={f.joinDate || ''} onChange={set('joinDate')} /></Field>
+            <Field label={`Salary (${f.payType === 'Daily' ? 'per day' : 'per month'})`}>
+              <MoneyInput value={f.pay ?? ''} onChange={set('pay')} placeholder="0" />
+              <Segmented size="sm" className="mt-1.5" value={f.payType || 'Monthly'} onChange={set('payType')} options={['Monthly', 'Daily']} />
+            </Field>
+          </div>
+          <Field label="Notes"><Textarea rows={2} value={f.notes || ''} onChange={set('notes')} placeholder="e.g. Good with diesel engines, off on Tuesday" /></Field>
+        </section>
+        {isOwner && (
+          <section className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500"><KeyRound className="h-3.5 w-3.5" />App login {login ? <Badge tone="emerald">@{login.username}</Badge> : <Badge tone="slate">No login</Badge>}</p>
+            <p className="text-[11px] text-slate-500">{login ? 'Change username, reset password or block this login.' : 'Optional — let this staff member sign in on their own phone. Their job cards are recorded in their name.'}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Login username"><Input value={lg.username} autoCapitalize="none" onChange={(e) => setLg({ ...lg, username: e.target.value })} placeholder="e.g. ramesh" /></Field>
+              <Field label={login ? 'New password (blank = keep)' : 'Password'}><Input type="password" autoComplete="new-password" value={lg.password} onChange={(e) => setLg({ ...lg, password: e.target.value })} /></Field>
+            </div>
+            {login && <Toggle checked={lg.disabled} onChange={(v) => setLg({ ...lg, disabled: v })} label="Block this login" />}
+          </section>
+        )}
       </div>
-      <Field label="Specialization" className="mt-3"><Select value={f.spec} onChange={(e) => setF({ ...f, spec: e.target.value })} options={SPECS} /></Field>
-      <Field label="Status" className="mt-3"><Segmented value={f.status} onChange={(v) => setF({ ...f, status: v })} options={TECH_STATUS} /></Field>
-    </Modal>
+    </Drawer>
   )
 }
 
