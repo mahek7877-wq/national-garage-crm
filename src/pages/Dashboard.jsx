@@ -55,7 +55,7 @@ export default function Dashboard() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-slate-500">{parseYmd(t).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight">Namaste, <span className="lv-text">{user.name.split(' ')[0]}</span> 👋</h1>
+          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight">Welcome to <span className="lv-text">National Garage</span></h1>
         </div>
         <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
           <Button variant="brand" icon={Plus} onClick={() => nav.newJob()}>New Job Card</Button>
